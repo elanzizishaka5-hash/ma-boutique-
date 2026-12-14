@@ -8,6 +8,7 @@
 </head>
 <body>
     <h1>PharmaNova</h1>
+    <p>Articles dans votre panier : <strong id="compteur">0</strong> — Total : <strong id="total">0.00</strong> €</p>
     <h2>Nos rayons disponibles</h2>
     <ul>
         <li>Premiers soins</li>
@@ -22,6 +23,12 @@
     cet outil fournit uniquement des conseils informatifs 
     et ne remplace en aucun cas l'avis médical d'un pharmacien ou d'un médecin.
     </p>
+        <!-- Zone interactive de l'assistant conseil -->
+    <div class="zone-ia">
+    <input type="text" id="question-client" placeholder="Décrivez votre besoin (ex: nez bouché, fatigue)..." />
+    <button onclick="demanderConseil()">Demander à l'assistant</button>
+    <p id="reponse-ia"></p>
+    </div>
     <h2>Nos produits phares</h2>
     
     <!-- Une grande boîte qui contient toutes les cartes -->
@@ -31,22 +38,23 @@
         <div class="carte-produit">
             <h3>Gel Hydroalcoolique</h3>
             <p class="prix">3,99 €</p>
-            <button>Ajouter au panier</button>
+            <button onclick="ajouterAuPanier(3.99)">Ajouter au panier</button>
         </div>
 
         <!-- Deuxième carte produit -->
                  <div class="carte-produit">
             <h3>Spray Nasal Eau de Mer</h3>
             <p class="prix">4,99 €</p>
-            <button>Ajouter au panier</button>
+            <button onclick="ajouterAuPanier(4.99)">Ajouter au panier</button>
         </div>
 
         <!-- Troisième carte produit -->
                 <div class="carte-produit">
             <h3>Vitamine D3</h3>
             <p class="prix">5,99 €</p>
-            <button>Ajouter au panier</button>
+            <button onclick="ajouterAuPanier(5.99)">Ajouter au panier</button>
         </div>
     </div>
+    <script src="script.js"></script>
 </body>
 </html>
