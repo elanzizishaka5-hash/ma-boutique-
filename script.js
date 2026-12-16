@@ -29,3 +29,32 @@ function demanderConseil() {
     zoneReponse.textContent = "Pour ce besoin spécifique, nous vous recommandons de demander l'avis direct de notre pharmacien en officine.";
   }
 }
+
+// 1. Liste des produits (les tableaux et les objets sont très pratiques pour stocker des données)
+const catalogueProduits = [
+  { nom: "Gel Hydroalcoolique", prix: 3.99, rayon: "Hygiène" },
+  { nom: "Spray Nasal Eau de Mer", prix: 4.99, rayon: "Premiers soins" },
+  { nom: "Vitamine D3", prix: 5.99, rayon: "Compléments" }
+];
+
+// 2. Fonction qui génère automatiquement les cartes HTML
+function afficherCatalogue() {
+  const conteneur = document.getElementById("catalogue-produits");
+
+  catalogueProduits.forEach(function(produit) {
+    const carte = document.createElement("div");
+    carte.className = "carte-produit";
+
+    carte.innerHTML = `
+      <h3>${produit.nom}</h3>
+      <p><small>Rayon : ${produit.rayon}</small></p>
+      <p class="prix">${produit.prix.toFixed(2)} €</p>
+      <button onclick="ajouterAuPanier(${produit.prix})">Ajouter au panier</button>
+    `;
+
+    conteneur.appendChild(carte);
+  });
+}
+
+// 3. Lancement automatique au chargement de la page
+afficherCatalogue();
