@@ -58,3 +58,33 @@ function afficherCatalogue() {
 
 // 3. Lancement automatique au chargement de la page
 afficherCatalogue();
+
+async function chargerCatalogueDepuisAPI() {
+  const conteneur = document.getElementById("catalogue-produits");
+
+  try {
+    // 1. Requête HTTP GET vers ton serveur Python
+    const reponse = await fetch("http://127.0.0.1:8000/produits");
+
+    // 2. Conversion de la réponse JSON en tableau JavaScript
+    const produits = await reponse.json();
+
+    // 3. Génération des cartes
+    conteneur.innerHTML = "";
+    produits.forEach(function(produit) {
+      const carte = document.createElement("div");
+      carte.className = "carte-produit";
+      carte.innerHTML = `
+        <h3>${produit.nom}</h3>
+        <p><small>Rayon : ${produit.rayon}</small></p>
+        <p class="prix">${produit.prix.toFixed(2)} €</p>
+        <button onclick="ajouterAuPanier(${produit.prix})">Ajouter au panier</button>
+      `;
+      conteneur.appendChild(carte);
+    });
+  } catch (erreur) {
+    conteneur.textContent = "Impossible de charger le catalogue (vérifie que le serveur Python tourne).";
+  }
+}
+
+chargerCatalogueDepuisAPI();
