@@ -1,10 +1,15 @@
 let nombreArticles = 0;
 let montantTotal = 0; // On mémorise le cumul exact des prix
+let panierIds = [];   // Tableau qui stocke les ID pour le serveur Python
 
-// prixProduit reçoit 3.99, 4.99 ou 5.99 selon le bouton cliqué dans index.html
-function ajouterAuPanier(prixProduit) {
+// On reçoit maintenant l'ID ET le prix du produit cliqué
+function ajouterAuPanier(idProduit, prixProduit) {
+  if (prixProduit <= 0) {
+    return; // Sécurité E7 : bloque les prix négatifs ou nuls
+  }
   nombreArticles = nombreArticles + 1;
-  montantTotal = montantTotal + prixProduit; // On additionne le vrai prix du produit cliqué
+  montantTotal = montantTotal + prixProduit;
+  panierIds.push(idProduit); // On ajoute l'ID à la commande
 
   document.getElementById("compteur").textContent = nombreArticles;
   document.getElementById("total").textContent = montantTotal.toFixed(2);
@@ -29,39 +34,8 @@ function demanderConseil() {
     zoneReponse.textContent = "Pour ce besoin spécifique, nous vous recommandons de demander l'avis direct de notre pharmacien en officine.";
   }
 }
-
-// 1. Liste des produits (les tableaux et les objets sont très pratiques pour stocker des données)
-const catalogueProduits = [
-  { nom: "Gel Hydroalcoolique", prix: 3.99, rayon: "Hygiène" },
-  { nom: "Spray Nasal Eau de Mer", prix: 4.99, rayon: "Premiers soins" },
-  { nom: "Vitamine D3", prix: 5.99, rayon: "Compléments" }
-];
-
-// 2. Fonction qui génère automatiquement les cartes HTML
-function afficherCatalogue() {
-  const conteneur = document.getElementById("catalogue-produits");
-
-  catalogueProduits.forEach(function(produit) {
-    const carte = document.createElement("div");
-    carte.className = "carte-produit";
-
-    carte.innerHTML = `
-      <h3>${produit.nom}</h3>
-      <p><small>Rayon : ${produit.rayon}</small></p>
-      <p class="prix">${produit.prix.toFixed(2)} €</p>
-      <button onclick="ajouterAuPanier(${produit.prix})">Ajouter au panier</button>
-    `;
-
-    conteneur.appendChild(carte);
-  });
-}
-
-// 3. Lancement automatique au chargement de la page
-afficherCatalogue();
-
 async function chargerCatalogueDepuisAPI() {
   const conteneur = document.getElementById("catalogue-produits");
-
   try {
     // 1. Requête HTTP GET vers ton serveur Python
     const reponse = await fetch("http://127.0.0.1:8000/produits");
@@ -78,7 +52,7 @@ async function chargerCatalogueDepuisAPI() {
         <h3>${produit.nom}</h3>
         <p><small>Rayon : ${produit.rayon}</small></p>
         <p class="prix">${produit.prix.toFixed(2)} €</p>
-        <button onclick="ajouterAuPanier(${produit.prix})">Ajouter au panier</button>
+        <button onclick="ajouterAuPanier(${produit.id}, ${produit.prix})">Ajouter au panier</button>
       `;
       conteneur.appendChild(carte);
     });
@@ -88,3 +62,28 @@ async function chargerCatalogueDepuisAPI() {
 }
 
 chargerCatalogueDepuisAPI();
+// <button onclick="ajouterAuPanier(${produit.id}, ${produit.prix})">Ajouter au panier</button>
+
+// Fonction asynchrone qui envoie la commande au serveur Python en POST
+async function passerCommande() {
+  // On cible le paragraphe où afficher le résultat
+  const zoneStatut = document.getElementById("statut-commande");
+
+  try {
+    // Envoi de la requête HTTP POST vers la route /commander de FastAPI
+    const reponse = await fetch("http://127.0.0.1:8000/commander", {
+      method: "POST", // Méthode utilisée pour envoyer des données au serveur
+      headers: { "Content-Type": "application/json" }, // On précise qu'on envoie du JSON
+      body: JSON.stringify({ ids_produits: panierIds }) // Conversion du tableau JS en texte JSON
+    });
+
+    // Conversion de la réponse JSON du serveur en objet JavaScript
+    const data = await reponse.json();
+
+    // Affichage sécurisé (.textContent) du message certifié par Python
+    zoneStatut.textContent = data.message;
+  } catch (erreur) {
+    // Gestion d'erreur E7 : évite le plantage si le serveur Python est éteint
+    zoneStatut.textContent = "Impossible de valider la commande (serveur injoignable).";
+  }
+}

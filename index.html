@@ -7,8 +7,12 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <h1>PharmaNova</h1>
+<h1>PharmaNova</h1>
     <p>Articles dans votre panier : <strong id="compteur">0</strong> — Total : <strong id="total">0.00</strong> €</p>
+    <!-- Bouton qui déclenche l'envoi du panier vers le serveur Python -->
+    <button onclick="passerCommande()">Valider la commande</button>
+    <!-- Paragraphe vide où JavaScript affichera la confirmation renvoyée par Python -->
+    <p id="statut-commande"></p>
     <h2>Nos rayons disponibles</h2>
     <ul>
         <li>Premiers soins</li>
