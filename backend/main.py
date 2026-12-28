@@ -37,6 +37,26 @@ class QuestionClient(BaseModel):
 class CommandeClient(BaseModel):
     ids_produits: list[int]
 
+@app.get("/commandes")
+def lister_commandes():
+    conn = get_connection()
+    cur = conn.cursor()
+    cur.execute(
+        "SELECT id, total, date_commande FROM commandes ORDER BY id DESC;"
+    )
+    lignes = cur.fetchall()
+    cur.close()
+    conn.close()
+
+    return [
+        {
+            "id": ligne["id"],
+            "total": float(ligne["total"]),
+            "date_commande": str(ligne["date_commande"]) if ligne["date_commande"] else "",
+        }
+        for ligne in lignes
+    ]
+
 @app.get("/")
 def lire_accueil():
     return {"statut": "en ligne", "message": "Bienvenue sur le serveur Python PharmaNova"}

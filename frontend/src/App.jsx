@@ -8,6 +8,16 @@ function App() {
   const [messageCommande, setMessageCommande] = useState("");
   const [question, setQuestion] = useState("");
   const [reponseConseil, setReponseConseil] = useState("");
+  const [commandes, setCommandes] = useState([]);
+
+  function chargerCommandes() {
+    fetch("http://127.0.0.1:8000/commandes")
+      .then((res) => res.json())
+      .then((data) => setCommandes(data))
+      .catch(() =>
+        setErreur("Impossible de charger l'historique des commandes.")
+      );
+  }
 
   useEffect(() => {
     fetch("http://127.0.0.1:8000/produits")
@@ -17,6 +27,8 @@ function App() {
       })
       .then((data) => setProduits(data))
       .catch(() => setErreur("Impossible de charger le catalogue PharmaNova."));
+
+    chargerCommandes();
   }, []);
 
   function ajouterAuPanier(produit) {
@@ -29,34 +41,35 @@ function App() {
     setMessageCommande("");
   }
 
-  const totalEstime = panier.reduce((somme, item) => somme + item.prix, 0);
+  const totalEstime = panier.reduce((acc, p) => acc + Number(p.prix), 0);
 
   async function validerCommande() {
     if (panier.length === 0) return;
-
-    const ids_produits = panier.map((item) => item.id);
 
     try {
       const res = await fetch("http://127.0.0.1:8000/commander", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids_produits }),
+        body: JSON.stringify({
+          ids_produits: panier.map((p) => p.id),
+        }),
       });
       const data = await res.json();
 
-      if (data.statut === "validee") {
+      if (res.ok) {
         setMessageCommande(data.message);
         setPanier([]);
-        setErreur("");
+        chargerCommandes();
       } else {
-        setErreur(data.message || "Erreur lors de la validation.");
+        setErreur(data.detail || "Erreur lors de la validation.");
       }
     } catch {
       setErreur("Impossible de contacter le serveur pour valider la commande.");
     }
   }
+
   async function demanderConseil(e) {
-    e.preventDefault(); // Empêche le rechargement de la page
+    e.preventDefault();
     if (!question.trim()) return;
 
     try {
@@ -142,6 +155,42 @@ function App() {
         </form>
         {reponseConseil && (
           <p className="reponse-conseil">{reponseConseil}</p>
+        )}
+      </section>
+
+      <section className="carte">
+        <h2>Historique des commandes ({commandes.length})</h2>
+        {commandes.length === 0 ? (
+          <p>Aucune commande enregistrée pour le moment.</p>
+        ) : (
+          <ul
+            style={{
+              listStyle: "none",
+              display: "flex",
+              flexDirection: "column",
+              gap: "0.75rem",
+            }}
+          >
+            {commandes.map((c) => (
+              <li
+                key={c.id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  paddingBottom: "0.5rem",
+                  borderBottom: "1px solid #e2e8f0",
+                }}
+              >
+                <span>
+                  <strong>Commande #{c.id}</strong> —{" "}
+                  {new Date(c.date_commande).toLocaleString("fr-FR")}
+                </span>
+                <strong style={{ color: "#0f766e" }}>
+                  {Number(c.total).toFixed(2).replace(".", ",")} €
+                </strong>
+              </li>
+            ))}
+          </ul>
         )}
       </section>
     </main>
