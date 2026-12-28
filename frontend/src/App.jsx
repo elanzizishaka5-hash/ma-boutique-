@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import "./App.css";
 
 function App() {
   const [produits, setProduits] = useState([]);
@@ -72,60 +73,75 @@ function App() {
     }
   }
 
-  return ( 
-    <main style={{ maxWidth: "800px", margin: "2rem auto", fontFamily: "sans-serif" }}>
-      <h1>PharmaNova — Catalogue</h1>
-      {erreur && <p style={{ color: "red" }}>{erreur}</p>}
+  return (
+    <main className="conteneur">
+      <header className="entete">
+        <h1>PharmaNova</h1>
+        <p>Votre pharmacie en ligne — Catalogue & assistant conseil</p>
+      </header>
 
-      <section style={{ border: "1px solid #ccc", padding: "1rem", borderRadius: "8px", marginBottom: "1.5rem" }}>
-        <h2>Panier ({panier.length} article{panier.length > 1 ? "s" : ""})</h2>
-        <p>
-          Total estimé : <strong>{totalEstime.toFixed(2).replace(".", ",")} €</strong>
+      {erreur && <p className="message-erreur">{erreur}</p>}
+
+      <section className="carte panier-resume">
+        <h2>Votre panier ({panier.length})</h2>
+        <p className="panier-total">
+          Total estimé : {totalEstime.toFixed(2).replace(".", ",")} €
         </p>
-        <button onClick={validerCommande} disabled={panier.length === 0} style={{ marginRight: "0.5rem" }}>
-          Valider la commande
-        </button>
-        <button onClick={viderPanier} disabled={panier.length === 0}>
-          Vider le panier
-        </button>
-        {messageCommande && <p style={{ color: "green", marginTop: "0.75rem" }}>{messageCommande}</p>}
+        <div className="panier-actions">
+          <button
+            className="btn-primaire"
+            onClick={validerCommande}
+            disabled={panier.length === 0}
+          >
+            Valider la commande
+          </button>
+          <button
+            className="btn-secondaire"
+            onClick={viderPanier}
+            disabled={panier.length === 0}
+          >
+            Vider le panier
+          </button>
+        </div>
+        {messageCommande && <p className="message-succes">{messageCommande}</p>}
       </section>
 
-      <ul style={{ listStyle: "none", padding: 0 }}>
+      <h2 className="titre-section">Nos produits</h2>
+      <ul className="grille-produits">
         {produits.map((p) => (
-          <li
-            key={p.id}
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              padding: "0.75rem",
-              borderBottom: "1px solid #eee",
-            }}
-          >
-            <span>
-              <strong>{p.nom}</strong> ({p.rayon}) — {p.prix.toFixed(2).replace(".", ",")} €
-            </span>
-            <button onClick={() => ajouterAuPanier(p)}>Ajouter au panier</button>
+          <li key={p.id} className="carte-produit">
+            <div>
+              <h3 className="produit-nom">{p.nom}</h3>
+              <p className="produit-prix">
+                {Number(p.prix).toFixed(2).replace(".", ",")} €
+              </p>
+            </div>
+            <button
+              className="btn-primaire"
+              onClick={() => ajouterAuPanier(p)}
+            >
+              Ajouter au panier
+            </button>
           </li>
         ))}
       </ul>
-        <section style={{ border: "1px solid #ccc", padding: "1rem", borderRadius: "8px", marginTop: "1.5rem" }}>
+
+      <section className="carte">
         <h2>Assistant Conseil PharmaNova</h2>
-        <form onSubmit={demanderConseil} style={{ display: "flex", gap: "0.5rem" }}>
+        <form onSubmit={demanderConseil} className="form-conseil">
           <input
             type="text"
+            className="input-conseil"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="Ex. : j'ai le nez bouché ou je suis fatigué"
-            style={{ flex: 1, padding: "0.5rem" }}
           />
-          <button type="submit">Demander</button>
+          <button type="submit" className="btn-primaire">
+            Demander
+          </button>
         </form>
         {reponseConseil && (
-          <p style={{ marginTop: "0.75rem", background: "#f4f8ff", padding: "0.75rem", borderRadius: "6px" }}>
-            {reponseConseil}
-          </p>
+          <p className="reponse-conseil">{reponseConseil}</p>
         )}
       </section>
     </main>
