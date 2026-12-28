@@ -39,14 +39,21 @@ class QuestionClient(BaseModel):
 # Modèle Pydantic pour la commande
 class CommandeClient(BaseModel):
     ids_produits: list[int]
+    utilisateur_id: int | None = None
 
 @app.get("/commandes")
-def lister_commandes():
+def lister_commandes(utilisateur_id: int | None = None):
     conn = get_connection()
     cur = conn.cursor()
-    cur.execute(
-        "SELECT id, total, date_commande FROM commandes ORDER BY id DESC;"
-    )
+    if utilisateur_id is not None:
+        cur.execute(
+            "SELECT id, total, date_commande FROM commandes WHERE utilisateur_id = %s ORDER BY id DESC;",
+            (utilisateur_id,),
+        )
+    else:
+        cur.execute(
+            "SELECT id, total, date_commande FROM commandes ORDER BY id DESC;"
+        )
     lignes = cur.fetchall()
     cur.close()
     conn.close()
@@ -108,8 +115,8 @@ def valider_commande(commande: CommandeClient):
     conn = get_connection()
     cursor = conn.cursor()
     cursor.execute(
-        "INSERT INTO commandes (nb_articles, total) VALUES (%s, %s);",
-        (len(articles_trouves), round(total_securise, 2))
+        "INSERT INTO commandes (nb_articles, total, utilisateur_id) VALUES (%s, %s, %s);",
+        (len(articles_trouves), round(total_securise, 2), commande.utilisateur_id)
     )
     conn.commit()
     cursor.close()
@@ -185,3 +192,4 @@ def connexion(data: UtilisateurAuth):
         "message": "Connexion réussie !",
         "utilisateur": {"id": utilisateur["id"], "email": utilisateur["email"]},
     }
+

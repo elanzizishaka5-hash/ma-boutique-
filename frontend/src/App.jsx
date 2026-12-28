@@ -17,7 +17,11 @@ function App() {
   const [messageAuth, setMessageAuth] = useState("");
 
   function chargerCommandes() {
-    fetch("http://127.0.0.1:8000/commandes")
+    if (!utilisateur) {
+      setCommandes([]);
+      return;
+    }
+    fetch(`http://127.0.0.1:8000/commandes?utilisateur_id=${utilisateur.id}`)
       .then((res) => res.json())
       .then((data) => setCommandes(data))
       .catch(() =>
@@ -86,6 +90,7 @@ function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ids_produits: panier.flatMap((p) => Array(p.quantite).fill(p.id)),
+          utilisateur_id: utilisateur?.id,
         }),
       });
       const data = await res.json();
@@ -268,7 +273,57 @@ function App() {
         </div>
         {messageCommande && <p className="message-succes">{messageCommande}</p>}
       </section>
+        <section className="carte">
+        <h2>Nos produits</h2>
+        <input
+          type="text"
+          className="input-conseil"
+          style={{ width: "100%", marginBottom: "1rem" }}
+          value={recherche}
+          onChange={(e) => setRecherche(e.target.value)}
+          placeholder="Rechercher un produit..."
+        />
 
+        {produitsFiltres.length === 0 ? (
+          <p>Aucun produit trouvé.</p>
+        ) : (
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
+              gap: "1rem",
+            }}
+          >
+            {produitsFiltres.map((produit) => (
+              <article
+                key={produit.id}
+                style={{
+                  border: "1px solid #e2e8f0",
+                  borderRadius: "8px",
+                  padding: "1rem",
+                  display: "flex",
+                  flexDirection: "column",
+                  justifyContent: "space-between",
+                  gap: "0.75rem",
+                }}
+              >
+                <div>
+                  <h3>{produit.nom}</h3>
+                  <p style={{ color: "#0f766e", fontWeight: "bold", marginTop: "0.25rem" }}>
+                    {Number(produit.prix).toFixed(2).replace(".", ",")} €
+                  </p>
+                </div>
+                <button
+                  className="btn-primaire"
+                  onClick={() => ajouterAuPanier(produit)}
+                >
+                  Ajouter au panier
+                </button>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
 
       <section className="carte">
         <h2>Assistant Conseil PharmaNova</h2>

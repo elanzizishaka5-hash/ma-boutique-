@@ -49,6 +49,12 @@ def init_db():
     );
 """)
 
+    # Ajout de la colonne utilisateur_id sur la table commandes si elle n'existe pas encore
+    cursor.execute("""
+        ALTER TABLE commandes
+        ADD COLUMN IF NOT EXISTS utilisateur_id INTEGER REFERENCES utilisateurs(id);
+    """)
+
     # Insertion des produits initiaux si la table est vide
     cursor.execute("SELECT COUNT(*) AS nb FROM produits;")
     if cursor.fetchone()["nb"] == 0:
