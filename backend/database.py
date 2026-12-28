@@ -39,6 +39,16 @@ def init_db():
         );
     """)
 
+    # 3. Table utilisateurs 
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS utilisateurs (
+        id SERIAL PRIMARY KEY,
+        email VARCHAR(255) UNIQUE NOT NULL,
+        mot_de_passe VARCHAR(255) NOT NULL,
+        date_creation TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+""")
+
     # Insertion des produits initiaux si la table est vide
     cursor.execute("SELECT COUNT(*) AS nb FROM produits;")
     if cursor.fetchone()["nb"] == 0:

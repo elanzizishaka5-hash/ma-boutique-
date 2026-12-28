@@ -1,8 +1,11 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from database import get_connection, init_db
-
+import bcrypt
+class UtilisateurAuth(BaseModel):
+    email: str
+    mot_de_passe: str
 app = FastAPI(title="API PharmaNova")
 
 # Création automatique des tables PostgreSQL au démarrage du serveur
@@ -117,4 +120,68 @@ def valider_commande(commande: CommandeClient):
         "nb_articles": len(articles_trouves),
         "total_certifie": round(total_securise, 2),
         "message": f"Commande validée : {len(articles_trouves)} article(s) pour un total certifié de {total_securise:.2f} €."
+    }
+
+@app.post("/inscription")
+def inscription(data: UtilisateurAuth):
+    email = data.email.strip().lower()
+    if not email or len(data.mot_de_passe) < 6:
+        raise HTTPException(
+            status_code=400,
+            detail="Email invalide ou mot de passe trop court (6 caractères minimum)."
+        )
+
+    # Hachage sécurisé du mot de passe avec un sel (salt) généré aléatoirement
+    mot_de_passe_hache = bcrypt.hashpw(
+        data.mot_de_passe.encode("utf-8"),
+        bcrypt.gensalt()
+    ).decode("utf-8")
+
+    conn = get_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            "INSERT INTO utilisateurs (email, mot_de_passe) VALUES (%s, %s) RETURNING id, email;",
+            (email, mot_de_passe_hache),
+        )
+        utilisateur = cursor.fetchone()
+        conn.commit()
+        return {"message": "Compte créé avec succès !", "utilisateur": utilisateur}
+    except Exception:
+        conn.rollback()
+        raise HTTPException(status_code=400, detail="Cet email est déjà utilisé.")
+    finally:
+        cursor.close()
+        conn.close()
+
+
+@app.post("/connexion")
+def connexion(data: UtilisateurAuth):
+    email = data.email.strip().lower()
+    conn = get_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            "SELECT id, email, mot_de_passe FROM utilisateurs WHERE email = %s;",
+            (email,),
+        )
+        utilisateur = cursor.fetchone()
+    finally:
+        cursor.close()
+        conn.close()
+
+    if not utilisateur:
+        raise HTTPException(status_code=401, detail="Email ou mot de passe incorrect.")
+
+    # Vérification du mot de passe saisi contre le hash stocké en base
+    mot_de_passe_valide = bcrypt.checkpw(
+        data.mot_de_passe.encode("utf-8"),
+        utilisateur["mot_de_passe"].encode("utf-8"),
+    )
+    if not mot_de_passe_valide:
+        raise HTTPException(status_code=401, detail="Email ou mot de passe incorrect.")
+
+    return {
+        "message": "Connexion réussie !",
+        "utilisateur": {"id": utilisateur["id"], "email": utilisateur["email"]},
     }

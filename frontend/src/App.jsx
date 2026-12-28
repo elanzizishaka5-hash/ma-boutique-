@@ -10,6 +10,11 @@ function App() {
   const [reponseConseil, setReponseConseil] = useState("");
   const [commandes, setCommandes] = useState([]);
   const [recherche, setRecherche] = useState("");
+  const [utilisateur, setUtilisateur] = useState(null);
+  const [emailAuth, setEmailAuth] = useState("");
+  const [mdpAuth, setMdpAuth] = useState("");
+  const [modeInscription, setModeInscription] = useState(false);
+  const [messageAuth, setMessageAuth] = useState("");
 
   function chargerCommandes() {
     fetch("http://127.0.0.1:8000/commandes")
@@ -119,11 +124,78 @@ function App() {
     p.nom.toLowerCase().includes(recherche.toLowerCase())
   );
 
+  async function gererAuth(e) {
+    e.preventDefault();
+    setMessageAuth("");
+    const route = modeInscription ? "/inscription" : "/connexion";
+    try {
+      const res = await fetch(`http://127.0.0.1:8000${route}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: emailAuth, mot_de_passe: mdpAuth }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMessageAuth(data.detail || "Erreur d'authentification.");
+        return;
+      }
+      setUtilisateur(data.utilisateur);
+      setEmailAuth("");
+      setMdpAuth("");
+      setMessageAuth(data.message);
+    } catch {
+      setMessageAuth("Impossible de joindre le serveur.");
+    }
+  }
+
   return (
     <main className="conteneur">
       <header className="entete">
         <h1>PharmaNova</h1>
         <p>Votre pharmacie en ligne — Catalogue & assistant conseil</p>
+        <section className="carte">
+  {utilisateur ? (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+      <span>Connecté en tant que <strong>{utilisateur.email}</strong></span>
+      <button className="btn-secondaire" onClick={() => setUtilisateur(null)}>
+        Déconnexion
+      </button>
+    </div>
+  ) : (
+    <>
+      <h2>{modeInscription ? "Créer un compte" : "Connexion"}</h2>
+      <form onSubmit={gererAuth} className="form-conseil" style={{ flexWrap: "wrap" }}>
+        <input
+          type="email"
+          className="input-conseil"
+          value={emailAuth}
+          onChange={(e) => setEmailAuth(e.target.value)}
+          placeholder="Email"
+          required
+        />
+        <input
+          type="password"
+          className="input-conseil"
+          value={mdpAuth}
+          onChange={(e) => setMdpAuth(e.target.value)}
+          placeholder="Mot de passe"
+          required
+        />
+        <button type="submit" className="btn-primaire">
+          {modeInscription ? "S'inscrire" : "Se connecter"}
+        </button>
+      </form>
+      <button
+        className="btn-secondaire"
+        style={{ marginTop: "0.75rem" }}
+        onClick={() => setModeInscription(!modeInscription)}
+      >
+        {modeInscription ? "Déjà un compte ? Se connecter" : "Pas de compte ? S'inscrire"}
+      </button>
+    </>
+  )}
+  {messageAuth && <p style={{ marginTop: "0.75rem" }}>{messageAuth}</p>}
+</section>
       </header>
 
       {erreur && <p className="message-erreur">{erreur}</p>}
@@ -197,38 +269,6 @@ function App() {
         {messageCommande && <p className="message-succes">{messageCommande}</p>}
       </section>
 
-      <h2 className="titre-section">Nos produits</h2>
-      <input
-        type="text"
-        className="input-conseil"
-        style={{ width: "100%", marginBottom: "1rem" }}
-        value={recherche}
-        onChange={(e) => setRecherche(e.target.value)}
-        placeholder="Rechercher un produit (ex. : vitamine, gel, spray...)"
-      />
-      <ul className="grille-produits">
-        {produitsFiltres.map((p) => (
-          <li key={p.id} className="carte-produit">
-            <div>
-              <h3 className="produit-nom">{p.nom}</h3>
-              <p className="produit-prix">
-                {Number(p.prix).toFixed(2).replace(".", ",")} €
-              </p>
-            </div>
-            <button
-              className="btn-primaire"
-              onClick={() => ajouterAuPanier(p)}
-            >
-              Ajouter au panier
-            </button>
-          </li>
-        ))}
-      </ul>
-      {produitsFiltres.length === 0 && (
-        <p style={{ textAlign: "center", marginBottom: "2rem", color: "#64748b" }}>
-          Aucun produit ne correspond à « {recherche} ».
-        </p>
-      )}
 
       <section className="carte">
         <h2>Assistant Conseil PharmaNova</h2>
