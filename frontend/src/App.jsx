@@ -9,6 +9,7 @@ function App() {
   const [question, setQuestion] = useState("");
   const [reponseConseil, setReponseConseil] = useState("");
   const [commandes, setCommandes] = useState([]);
+  const [recherche, setRecherche] = useState("");
 
   function chargerCommandes() {
     fetch("http://127.0.0.1:8000/commandes")
@@ -114,6 +115,10 @@ function App() {
     }
   }
 
+  const produitsFiltres = produits.filter((p) =>
+    p.nom.toLowerCase().includes(recherche.toLowerCase())
+  );
+
   return (
     <main className="conteneur">
       <header className="entete">
@@ -193,8 +198,16 @@ function App() {
       </section>
 
       <h2 className="titre-section">Nos produits</h2>
+      <input
+        type="text"
+        className="input-conseil"
+        style={{ width: "100%", marginBottom: "1rem" }}
+        value={recherche}
+        onChange={(e) => setRecherche(e.target.value)}
+        placeholder="Rechercher un produit (ex. : vitamine, gel, spray...)"
+      />
       <ul className="grille-produits">
-        {produits.map((p) => (
+        {produitsFiltres.map((p) => (
           <li key={p.id} className="carte-produit">
             <div>
               <h3 className="produit-nom">{p.nom}</h3>
@@ -211,6 +224,11 @@ function App() {
           </li>
         ))}
       </ul>
+      {produitsFiltres.length === 0 && (
+        <p style={{ textAlign: "center", marginBottom: "2rem", color: "#64748b" }}>
+          Aucun produit ne correspond à « {recherche} ».
+        </p>
+      )}
 
       <section className="carte">
         <h2>Assistant Conseil PharmaNova</h2>
