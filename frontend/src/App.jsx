@@ -5,6 +5,8 @@ function App() {
   const [panier, setPanier] = useState([]);
   const [erreur, setErreur] = useState("");
   const [messageCommande, setMessageCommande] = useState("");
+  const [question, setQuestion] = useState("");
+  const [reponseConseil, setReponseConseil] = useState("");
 
   useEffect(() => {
     fetch("http://127.0.0.1:8000/produits")
@@ -52,8 +54,25 @@ function App() {
       setErreur("Impossible de contacter le serveur pour valider la commande.");
     }
   }
+  async function demanderConseil(e) {
+    e.preventDefault(); // Empêche le rechargement de la page
+    if (!question.trim()) return;
 
-  return (
+    try {
+      const res = await fetch("http://127.0.0.1:8000/conseil", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ message: question }),
+      });
+      const data = await res.json();
+      setReponseConseil(data.reponse);
+      setQuestion("");
+    } catch {
+      setErreur("Impossible de joindre l'assistant conseil.");
+    }
+  }
+
+  return ( 
     <main style={{ maxWidth: "800px", margin: "2rem auto", fontFamily: "sans-serif" }}>
       <h1>PharmaNova — Catalogue</h1>
       {erreur && <p style={{ color: "red" }}>{erreur}</p>}
@@ -91,6 +110,24 @@ function App() {
           </li>
         ))}
       </ul>
+        <section style={{ border: "1px solid #ccc", padding: "1rem", borderRadius: "8px", marginTop: "1.5rem" }}>
+        <h2>Assistant Conseil PharmaNova</h2>
+        <form onSubmit={demanderConseil} style={{ display: "flex", gap: "0.5rem" }}>
+          <input
+            type="text"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder="Ex. : j'ai le nez bouché ou je suis fatigué"
+            style={{ flex: 1, padding: "0.5rem" }}
+          />
+          <button type="submit">Demander</button>
+        </form>
+        {reponseConseil && (
+          <p style={{ marginTop: "0.75rem", background: "#f4f8ff", padding: "0.75rem", borderRadius: "6px" }}>
+            {reponseConseil}
+          </p>
+        )}
+      </section>
     </main>
   );
 }
