@@ -32,7 +32,31 @@ function App() {
   }, []);
 
   function ajouterAuPanier(produit) {
-    setPanier([...panier, produit]);
+    const existe = panier.find((item) => item.id === produit.id);
+
+    if (existe) {
+      setPanier(
+        panier.map((item) =>
+          item.id === produit.id
+            ? { ...item, quantite: item.quantite + 1 }
+            : item
+        )
+      );
+    } else {
+      setPanier([...panier, { ...produit, quantite: 1 }]);
+    }
+
+    setMessageCommande("");
+  }
+
+  function diminuerQuantite(id) {
+    setPanier(
+      panier
+        .map((item) =>
+          item.id === id ? { ...item, quantite: item.quantite - 1 } : item
+        )
+        .filter((item) => item.quantite > 0)
+    );
     setMessageCommande("");
   }
 
@@ -41,7 +65,11 @@ function App() {
     setMessageCommande("");
   }
 
-  const totalEstime = panier.reduce((acc, p) => acc + Number(p.prix), 0);
+  const nbArticles = panier.reduce((acc, p) => acc + p.quantite, 0);
+  const totalEstime = panier.reduce(
+    (acc, p) => acc + Number(p.prix) * p.quantite,
+    0
+  );
 
   async function validerCommande() {
     if (panier.length === 0) return;
@@ -51,7 +79,7 @@ function App() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ids_produits: panier.map((p) => p.id),
+          ids_produits: panier.flatMap((p) => Array(p.quantite).fill(p.id)),
         }),
       });
       const data = await res.json();
@@ -96,7 +124,52 @@ function App() {
       {erreur && <p className="message-erreur">{erreur}</p>}
 
       <section className="carte panier-resume">
-        <h2>Votre panier ({panier.length})</h2>
+        <h2>Votre panier ({nbArticles})</h2>
+
+        {panier.length > 0 && (
+          <ul
+            style={{
+              listStyle: "none",
+              marginBottom: "1rem",
+              display: "flex",
+              flexDirection: "column",
+              gap: "0.5rem",
+            }}
+          >
+            {panier.map((item) => (
+              <li
+                key={item.id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  paddingBottom: "0.5rem",
+                  borderBottom: "1px solid #e2e8f0",
+                }}
+              >
+                <span>
+                  {item.nom} ({Number(item.prix).toFixed(2).replace(".", ",")} €)
+                </span>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                  <button
+                    className="btn-secondaire"
+                    onClick={() => diminuerQuantite(item.id)}
+                  >
+                    -
+                  </button>
+                  <strong>{item.quantite}</strong>
+                  <button
+                    className="btn-secondaire"
+                    onClick={() => ajouterAuPanier(item)}
+                  >
+                    +
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+
         <p className="panier-total">
           Total estimé : {totalEstime.toFixed(2).replace(".", ",")} €
         </p>
@@ -193,6 +266,7 @@ function App() {
           </ul>
         )}
       </section>
+      
     </main>
   );
 }
