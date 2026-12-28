@@ -65,25 +65,52 @@ chargerCatalogueDepuisAPI();
 // <button onclick="ajouterAuPanier(${produit.id}, ${produit.prix})">Ajouter au panier</button>
 
 // Fonction asynchrone qui envoie la commande au serveur Python en POST
+
 async function passerCommande() {
-  // On cible le paragraphe où afficher le résultat
   const zoneStatut = document.getElementById("statut-commande");
 
   try {
-    // Envoi de la requête HTTP POST vers la route /commander de FastAPI
     const reponse = await fetch("http://127.0.0.1:8000/commander", {
-      method: "POST", // Méthode utilisée pour envoyer des données au serveur
-      headers: { "Content-Type": "application/json" }, // On précise qu'on envoie du JSON
-      body: JSON.stringify({ ids_produits: panierIds }) // Conversion du tableau JS en texte JSON
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids_produits: panierIds })
     });
 
-    // Conversion de la réponse JSON du serveur en objet JavaScript
     const data = await reponse.json();
-
-    // Affichage sécurisé (.textContent) du message certifié par Python
     zoneStatut.textContent = data.message;
+
+    // Si Python confirme la commande, on remet le panier à zéro
+    if (data.statut === "validee") {
+      nombreArticles = 0;
+      montantTotal = 0;
+      panierIds = [];
+      document.getElementById("compteur").textContent = nombreArticles;
+      document.getElementById("total").textContent = montantTotal.toFixed(2);
+    }
   } catch (erreur) {
-    // Gestion d'erreur E7 : évite le plantage si le serveur Python est éteint
     zoneStatut.textContent = "Impossible de valider la commande (serveur injoignable).";
+  }
+
+  async function demanderConseil() {
+  const question = document.getElementById("question-client").value.trim();
+  const zoneReponse = document.getElementById("reponse-ia");
+
+  if (question === "") {
+    zoneReponse.textContent = "Veuillez saisir votre besoin avant de valider.";
+    return;
+  }
+
+  try {
+    const reponse = await fetch("http://127.0.0.1:8000/conseil", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: question })
+    });
+
+    const data = await reponse.json();
+    zoneReponse.textContent = data.reponse;
+  } catch (erreur) {
+    zoneReponse.textContent = "Assistant temporairement indisponible (vérifie le serveur Python).";
+  }
   }
 }
