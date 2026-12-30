@@ -19,6 +19,13 @@ function App() {
   const [modeInscription, setModeInscription] = useState(false);
   const [messageAuth, setMessageAuth] = useState("");
 
+  // États pour le panneau Administration
+  const [nomProduit, setNomProduit] = useState("");
+  const [prixProduit, setPrixProduit] = useState("");
+  const [rayonProduit, setRayonProduit] = useState("Hygiène");
+  const [stockProduit, setStockProduit] = useState("10");
+  const [messageAdmin, setMessageAdmin] = useState("");
+
   function chargerProduits() {
     fetch("http://127.0.0.1:8000/produits")
       .then((res) => {
@@ -189,6 +196,65 @@ function App() {
     }
   }
 
+  async function ajouterProduitAdmin(e) {
+    e.preventDefault();
+    setMessageAdmin("");
+    const token = localStorage.getItem("pharmanova_token");
+    try {
+      const res = await fetch("http://127.0.0.1:8000/admin/produits", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          nom: nomProduit,
+          prix: parseFloat(prixProduit),
+          rayon: rayonProduit,
+          stock: parseInt(stockProduit, 10),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMessageAdmin(data.detail || "Erreur lors de l'ajout.");
+        return;
+      }
+      setMessageAdmin(data.message);
+      setNomProduit("");
+      setPrixProduit("");
+      setStockProduit("10");
+      chargerProduits();
+    } catch {
+      setMessageAdmin("Impossible de contacter le serveur.");
+    }
+  }
+
+  async function modifierStockAdmin(produitId, nouveauStock) {
+    const token = localStorage.getItem("pharmanova_token");
+    try {
+      const res = await fetch(
+        `http://127.0.0.1:8000/admin/produits/${produitId}/stock`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ stock: parseInt(nouveauStock, 10) }),
+        }
+      );
+      const data = await res.json();
+      if (res.ok) {
+        setMessageAdmin(data.message);
+        chargerProduits();
+      } else {
+        setMessageAdmin(data.detail || "Erreur lors de la mise à jour.");
+      }
+    } catch {
+      setMessageAdmin("Impossible de contacter le serveur.");
+    }
+  }
+
   return (
     <main className="conteneur">
       <header className="entete">
@@ -205,6 +271,7 @@ function App() {
             >
               <span>
                 Connecté en tant que <strong>{utilisateur.email}</strong>
+                {utilisateur.role === "admin" && " (Admin)"}
               </span>
               <button
                 className="btn-secondaire"
@@ -212,6 +279,7 @@ function App() {
                   setUtilisateur(null);
                   setCommandes([]);
                   setErreur("");
+                  setMessageAdmin("");
                   localStorage.removeItem("pharmanova_user");
                   localStorage.removeItem("pharmanova_token");
                 }}
@@ -423,6 +491,82 @@ function App() {
           <p className="reponse-conseil">{reponseConseil}</p>
         )}
       </section>
+
+      {utilisateur?.role === "admin" && (
+        <section className="carte">
+          <h2>Administration (Admin)</h2>
+          <form
+            onSubmit={ajouterProduitAdmin}
+            className="form-conseil"
+            style={{ flexWrap: "wrap", marginBottom: "1rem" }}
+          >
+            <input
+              type="text"
+              className="input-conseil"
+              value={nomProduit}
+              onChange={(e) => setNomProduit(e.target.value)}
+              placeholder="Nom du produit"
+              required
+            />
+            <input
+              type="number"
+              step="0.01"
+              className="input-conseil"
+              value={prixProduit}
+              onChange={(e) => setPrixProduit(e.target.value)}
+              placeholder="Prix (€)"
+              required
+            />
+            <input
+              type="text"
+              className="input-conseil"
+              value={rayonProduit}
+              onChange={(e) => setRayonProduit(e.target.value)}
+              placeholder="Rayon"
+              required
+            />
+            <input
+              type="number"
+              className="input-conseil"
+              value={stockProduit}
+              onChange={(e) => setStockProduit(e.target.value)}
+              placeholder="Stock"
+              required
+            />
+            <button type="submit" className="btn-primaire">
+              Ajouter le produit
+            </button>
+          </form>
+
+          <div
+            style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}
+          >
+            {produits.map((p) => (
+              <div
+                key={p.id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  paddingBottom: "0.5rem",
+                  borderBottom: "1px solid #e2e8f0",
+                }}
+              >
+                <span>
+                  <strong>{p.nom}</strong> — Stock actuel : {p.stock}
+                </span>
+                <button
+                  className="btn-secondaire"
+                  onClick={() => modifierStockAdmin(p.id, p.stock + 5)}
+                >
+                  +5 en stock
+                </button>
+              </div>
+            ))}
+          </div>
+          {messageAdmin && <p className="message-succes">{messageAdmin}</p>}
+        </section>
+      )}
 
       <section className="carte">
         <h2>Historique des commandes ({commandes.length})</h2>

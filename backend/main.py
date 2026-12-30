@@ -23,6 +23,17 @@ class UtilisateurAuth(BaseModel):
     mot_de_passe: str
 
 
+class NouveauProduit(BaseModel):
+    nom: str
+    prix: float
+    rayon: str
+    stock: int
+
+
+class MiseAJourStock(BaseModel):
+    stock: int
+
+
 app = FastAPI(title="API PharmaNova")
 
 # Création automatique des tables PostgreSQL au démarrage du serveur
@@ -42,10 +53,11 @@ app.add_middleware(
 )
 
 
-def creer_token(utilisateur_id: int, email: str) -> str:
+def creer_token(utilisateur_id: int, email: str, role: str) -> str:
     payload = {
         "sub": str(utilisateur_id),
         "email": email,
+        "role": role,
         "exp": datetime.now(timezone.utc) + timedelta(hours=24),
     }
     return jwt.encode(payload, JWT_SECRET_KEY, algorithm=JWT_ALGORITHM)
@@ -64,6 +76,26 @@ def verifier_token(
         )
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=401, detail="Token invalide.")
+
+
+def verifier_admin(
+    credentials: HTTPAuthorizationCredentials = Depends(security),
+) -> int:
+    token = credentials.credentials
+    try:
+        payload = jwt.decode(token, JWT_SECRET_KEY, algorithms=[JWT_ALGORITHM])
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(
+            status_code=401, detail="Session expirée, veuillez vous reconnecter."
+        )
+    except jwt.InvalidTokenError:
+        raise HTTPException(status_code=401, detail="Token invalide.")
+
+    if payload.get("role") != "admin":
+        raise HTTPException(
+            status_code=403, detail="Accès réservé aux administrateurs."
+        )
+    return int(payload["sub"])
 
 
 # Modèle Pydantic pour l'assistant IA
@@ -264,7 +296,7 @@ def inscription(data: UtilisateurAuth):
     cursor = conn.cursor()
     try:
         cursor.execute(
-            "INSERT INTO utilisateurs (email, mot_de_passe) VALUES (%s, %s) RETURNING id, email;",
+            "INSERT INTO utilisateurs (email, mot_de_passe) VALUES (%s, %s) RETURNING id, email, role;",
             (email, mot_de_passe_hache),
         )
         utilisateur = cursor.fetchone()
@@ -285,7 +317,7 @@ def connexion(data: UtilisateurAuth):
     cursor = conn.cursor()
     try:
         cursor.execute(
-            "SELECT id, email, mot_de_passe FROM utilisateurs WHERE email = %s;",
+            "SELECT id, email, mot_de_passe, role FROM utilisateurs WHERE email = %s;",
             (email,),
         )
         utilisateur = cursor.fetchone()
@@ -304,10 +336,71 @@ def connexion(data: UtilisateurAuth):
     if not mot_de_passe_valide:
         raise HTTPException(status_code=401, detail="Email ou mot de passe incorrect.")
 
-    token = creer_token(utilisateur["id"], utilisateur["email"])
+    token = creer_token(utilisateur["id"], utilisateur["email"], utilisateur["role"])
 
     return {
         "message": "Connexion réussie !",
         "token": token,
-        "utilisateur": {"id": utilisateur["id"], "email": utilisateur["email"]},
+        "utilisateur": {
+            "id": utilisateur["id"],
+            "email": utilisateur["email"],
+            "role": utilisateur["role"],
+        },
     }
+
+
+@app.post("/admin/produits")
+def ajouter_produit(
+    data: NouveauProduit, admin_id: int = Depends(verifier_admin)
+):
+    if not data.nom.strip() or data.prix <= 0 or data.stock < 0:
+        raise HTTPException(status_code=400, detail="Données produit invalides.")
+
+    conn = get_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("SELECT COALESCE(MAX(id), 0) + 1 AS next_id FROM produits;")
+        next_id = cursor.fetchone()["next_id"]
+        cursor.execute(
+            """
+            INSERT INTO produits (id, nom, prix, rayon, stock)
+            VALUES (%s, %s, %s, %s, %s)
+            RETURNING id, nom, prix, rayon, stock;
+            """,
+            (next_id, data.nom.strip(), data.prix, data.rayon.strip(), data.stock),
+        )
+        produit = cursor.fetchone()
+        produit["prix"] = float(produit["prix"])
+        conn.commit()
+        return {"message": "Produit ajouté !", "produit": produit}
+    finally:
+        cursor.close()
+        conn.close()
+
+
+@app.post("/admin/produits/{produit_id}/stock")
+def modifier_stock(
+    produit_id: int,
+    data: MiseAJourStock,
+    admin_id: int = Depends(verifier_admin),
+):
+    if data.stock < 0:
+        raise HTTPException(
+            status_code=400, detail="Le stock ne peut pas être négatif."
+        )
+
+    conn = get_connection()
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            "UPDATE produits SET stock = %s WHERE id = %s RETURNING id, nom, stock;",
+            (data.stock, produit_id),
+        )
+        produit = cursor.fetchone()
+        if not produit:
+            raise HTTPException(status_code=404, detail="Produit introuvable.")
+        conn.commit()
+        return {"message": "Stock mis à jour !", "produit": produit}
+    finally:
+        cursor.close()
+        conn.close()

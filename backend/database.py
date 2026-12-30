@@ -55,6 +55,11 @@ def init_db():
             date_creation TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         );
     """)
+    # Ajout de la colonne role sur la table utilisateurs (client par défaut)
+    cursor.execute("""
+        ALTER TABLE utilisateurs
+        ADD COLUMN IF NOT EXISTS role VARCHAR(20) NOT NULL DEFAULT 'client';
+    """)
 
     # Ajout de la colonne utilisateur_id sur la table commandes si elle n'existe pas encore
     cursor.execute("""
