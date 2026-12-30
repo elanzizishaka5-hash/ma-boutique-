@@ -28,6 +28,7 @@ class NouveauProduit(BaseModel):
     prix: float
     rayon: str
     stock: int
+    image_url: str = "/images/gel.jpg"
 
 
 class MiseAJourStock(BaseModel):
@@ -166,7 +167,9 @@ def lire_accueil():
 def lire_produits():
     conn = get_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT id, nom, prix, rayon, stock FROM produits ORDER BY id;")
+    cursor.execute(
+        "SELECT id, nom, prix, rayon, stock, image_url FROM produits ORDER BY id;"
+    )
     produits = cursor.fetchall()
     cursor.close()
     conn.close()
@@ -363,11 +366,18 @@ def ajouter_produit(
         next_id = cursor.fetchone()["next_id"]
         cursor.execute(
             """
-            INSERT INTO produits (id, nom, prix, rayon, stock)
-            VALUES (%s, %s, %s, %s, %s)
-            RETURNING id, nom, prix, rayon, stock;
+            INSERT INTO produits (id, nom, prix, rayon, stock, image_url)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            RETURNING id, nom, prix, rayon, stock, image_url;
             """,
-            (next_id, data.nom.strip(), data.prix, data.rayon.strip(), data.stock),
+            (
+                next_id,
+                data.nom.strip(),
+                data.prix,
+                data.rayon.strip(),
+                data.stock,
+                data.image_url.strip() or "/images/gel.jpg",
+            ),
         )
         produit = cursor.fetchone()
         produit["prix"] = float(produit["prix"])

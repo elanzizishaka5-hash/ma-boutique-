@@ -24,6 +24,7 @@ function App() {
   const [prixProduit, setPrixProduit] = useState("");
   const [rayonProduit, setRayonProduit] = useState("Hygiène");
   const [stockProduit, setStockProduit] = useState("10");
+  const [imageProduit, setImageProduit] = useState("/images/gel.jpg");
   const [messageAdmin, setMessageAdmin] = useState("");
 
   function chargerProduits() {
@@ -212,6 +213,7 @@ function App() {
           prix: parseFloat(prixProduit),
           rayon: rayonProduit,
           stock: parseInt(stockProduit, 10),
+          image_url: imageProduit.trim() || "/images/gel.jpg",
         }),
       });
       const data = await res.json();
@@ -223,6 +225,7 @@ function App() {
       setNomProduit("");
       setPrixProduit("");
       setStockProduit("10");
+      setImageProduit("/images/gel.jpg");
       chargerProduits();
     } catch {
       setMessageAdmin("Impossible de contacter le serveur.");
@@ -267,6 +270,8 @@ function App() {
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
+                gap: "1rem",
+                flexWrap: "wrap",
               }}
             >
               <span>
@@ -421,52 +426,129 @@ function App() {
             style={{
               display: "grid",
               gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
-              gap: "1rem",
+              gap: "1.5rem",
             }}
           >
             {produitsFiltres.map((produit) => (
               <article
                 key={produit.id}
+                className="carte-produit-hover"
                 style={{
                   border: "1px solid #e2e8f0",
-                  borderRadius: "8px",
-                  padding: "1rem",
+                  borderRadius: "12px",
+                  overflow: "hidden",
+                  backgroundColor: "#ffffff",
                   display: "flex",
                   flexDirection: "column",
-                  justifyContent: "space-between",
-                  gap: "0.75rem",
+                  boxShadow: "0 2px 8px rgba(0, 0, 0, 0.04)",
+                  transition: "transform 0.2s, box-shadow 0.2s",
                 }}
               >
-                <div>
-                  <h3>{produit.nom}</h3>
-                  <p
-                    style={{
-                      color: "#0f766e",
-                      fontWeight: "bold",
-                      marginTop: "0.25rem",
-                    }}
-                  >
-                    {Number(produit.prix).toFixed(2).replace(".", ",")} €
-                  </p>
-                  <p
-                    style={{
-                      fontSize: "0.9rem",
-                      color: produit.stock > 0 ? "#475569" : "#dc2626",
-                      marginTop: "0.25rem",
-                    }}
-                  >
-                    {produit.stock > 0
-                      ? `Stock disponible : ${produit.stock}`
-                      : "Rupture de stock"}
-                  </p>
-                </div>
-                <button
-                  className="btn-primaire"
-                  onClick={() => ajouterAuPanier(produit)}
-                  disabled={produit.stock <= 0}
+                {/* Conteneur image */}
+                <div
+                  style={{
+                    position: "relative",
+                    width: "100%",
+                    height: "200px",
+                    backgroundColor: "#f8fafc",
+                  }}
                 >
-                  {produit.stock > 0 ? "Ajouter au panier" : "Indisponible"}
-                </button>
+                  <img
+                    src={produit.image_url || "/images/gel.jpg"}
+                    alt={produit.nom}
+                    style={{
+                      width: "100%",
+                      height: "100%",
+                      objectFit: "contain",
+                      padding: "0.5rem",
+                    }}
+                  />
+                  {/* Badge rayon */}
+                  <span
+                    style={{
+                      position: "absolute",
+                      top: "10px",
+                      left: "10px",
+                      backgroundColor: "rgba(15, 118, 110, 0.9)",
+                      color: "#ffffff",
+                      padding: "0.25rem 0.6rem",
+                      borderRadius: "20px",
+                      fontSize: "0.75rem",
+                      fontWeight: "600",
+                    }}
+                  >
+                    {produit.rayon}
+                  </span>
+                </div>
+
+                {/* Détails */}
+                <div
+                  style={{
+                    padding: "1.25rem",
+                    flex: 1,
+                    display: "flex",
+                    flexDirection: "column",
+                    justifyContent: "space-between",
+                    gap: "0.75rem",
+                  }}
+                >
+                  <div>
+                    <h3
+                      style={{
+                        fontSize: "1.1rem",
+                        fontWeight: "600",
+                        color: "#1e293b",
+                        margin: 0,
+                      }}
+                    >
+                      {produit.nom}
+                    </h3>
+                    <p
+                      style={{
+                        color: "#0f766e",
+                        fontWeight: "700",
+                        fontSize: "1.2rem",
+                        marginTop: "0.4rem",
+                        marginBottom: "0.4rem",
+                      }}
+                    >
+                      {Number(produit.prix).toFixed(2).replace(".", ",")} €
+                    </p>
+                    <p
+                      style={{
+                        fontSize: "0.85rem",
+                        color: produit.stock > 0 ? "#64748b" : "#dc2626",
+                        fontWeight: produit.stock > 0 ? "normal" : "600",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "0.4rem",
+                      }}
+                    >
+                      <span
+                        style={{
+                          display: "inline-block",
+                          width: "8px",
+                          height: "8px",
+                          borderRadius: "50%",
+                          backgroundColor:
+                            produit.stock > 0 ? "#10b981" : "#dc2626",
+                        }}
+                      />
+                      {produit.stock > 0
+                        ? `En stock : ${produit.stock} unités`
+                        : "Rupture de stock"}
+                    </p>
+                  </div>
+
+                  <button
+                    className="btn-primaire"
+                    onClick={() => ajouterAuPanier(produit)}
+                    disabled={produit.stock <= 0}
+                    style={{ width: "100%", marginTop: "0.5rem" }}
+                  >
+                    {produit.stock > 0 ? "Ajouter au panier" : "Indisponible"}
+                  </button>
+                </div>
               </article>
             ))}
           </div>
@@ -532,6 +614,13 @@ function App() {
               onChange={(e) => setStockProduit(e.target.value)}
               placeholder="Stock"
               required
+            />
+            <input
+              type="text"
+              className="input-conseil"
+              value={imageProduit}
+              onChange={(e) => setImageProduit(e.target.value)}
+              placeholder="Image (/images/gel.jpg)"
             />
             <button type="submit" className="btn-primaire">
               Ajouter le produit

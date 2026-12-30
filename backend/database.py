@@ -26,7 +26,8 @@ def init_db():
             nom VARCHAR(100) NOT NULL,
             prix NUMERIC(10, 2) NOT NULL,
             rayon VARCHAR(50) NOT NULL,
-            stock INTEGER NOT NULL DEFAULT 10
+            stock INTEGER NOT NULL DEFAULT 10,
+            image_url TEXT
         );
     """)
 
@@ -34,6 +35,12 @@ def init_db():
     cursor.execute("""
         ALTER TABLE produits
         ADD COLUMN IF NOT EXISTS stock INTEGER NOT NULL DEFAULT 10;
+    """)
+
+    # Ajout de la colonne image_url sur la table produits si elle n'existe pas encore
+    cursor.execute("""
+        ALTER TABLE produits
+        ADD COLUMN IF NOT EXISTS image_url TEXT;
     """)
 
     # 2. Table des commandes validées
@@ -71,15 +78,28 @@ def init_db():
     cursor.execute("SELECT COUNT(*) AS nb FROM produits;")
     if cursor.fetchone()["nb"] == 0:
         produits_initiaux = [
-            (1, "Gel Hydroalcoolique", 3.99, "Hygiène", 10),
-            (2, "Spray Nasal Eau de Mer", 4.99, "Premiers soins", 10),
-            (3, "Vitamine D3", 5.99, "Compléments", 10),
-            (4, "Crème Hydratante", 8.50, "Hygiène", 10),
+            (1, "Gel Hydroalcoolique", 3.99, "Hygiène", 10, "/images/gel.jpg"),
+            (2, "Spray Nasal Eau de Mer", 4.99, "Premiers soins", 10, "/images/spray.jpg"),
+            (3, "Vitamine D3", 5.99, "Compléments", 10, "/images/vitamine.jpg"),
+            (4, "Crème Hydratante", 8.50, "Hygiène", 10, "/images/creme.jpg"),
         ]
         cursor.executemany(
-            "INSERT INTO produits (id, nom, prix, rayon, stock) VALUES (%s, %s, %s, %s, %s);",
+            "INSERT INTO produits (id, nom, prix, rayon, stock, image_url) VALUES (%s, %s, %s, %s, %s, %s);",
             produits_initiaux
         )
+
+    # Attribution des images locales par défaut pour les produits déjà en base
+    cursor.execute("""
+        UPDATE produits
+        SET image_url = CASE
+            WHEN nom ILIKE '%Gel%' THEN '/images/gel.jpg'
+            WHEN nom ILIKE '%Spray%' THEN '/images/spray.jpg'
+            WHEN nom ILIKE '%Vitamine%' THEN '/images/vitamine.jpg'
+            WHEN nom ILIKE '%Crème%' THEN '/images/creme.jpg'
+            ELSE '/images/gel.jpg'
+        END
+        WHERE image_url IS NULL OR image_url = '' OR image_url LIKE 'https://%';
+    """)
 
     conn.commit()
     cursor.close()
