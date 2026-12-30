@@ -66,15 +66,6 @@ def verifier_token(
         raise HTTPException(status_code=401, detail="Token invalide.")
 
 
-# Données centralisées côté serveur pour sécuriser le calcul des prix
-catalogue_serveur = [
-    {"id": 1, "nom": "Gel Hydroalcoolique", "prix": 3.99, "rayon": "Hygiène"},
-    {"id": 2, "nom": "Spray Nasal Eau de Mer", "prix": 4.99, "rayon": "Premiers soins"},
-    {"id": 3, "nom": "Vitamine D3", "prix": 5.99, "rayon": "Compléments"},
-    {"id": 4, "nom": "Crème Hydratante", "prix": 8.50, "rayon": "Hygiène"},
-]
-
-
 # Modèle Pydantic pour l'assistant IA
 class QuestionClient(BaseModel):
     message: str
@@ -138,12 +129,12 @@ def lire_accueil():
     }
 
 
-# Route GET : lit le catalogue directement depuis PostgreSQL
+# Route GET : lit le catalogue et les stocks directement depuis PostgreSQL
 @app.get("/produits")
 def lire_produits():
     conn = get_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT id, nom, prix, rayon FROM produits ORDER BY id;")
+    cursor.execute("SELECT id, nom, prix, rayon, stock FROM produits ORDER BY id;")
     produits = cursor.fetchall()
     cursor.close()
     conn.close()
@@ -171,59 +162,87 @@ def donner_conseil(question: QuestionClient):
         }
 
 
-# Route POST : valide la commande côté serveur et l'enregistre dans PostgreSQL
+# Route POST : vérifie le stock, calcule le total depuis PostgreSQL, décrémente le stock et enregistre la commande
 @app.post("/commander")
 def valider_commande(
     commande: CommandeClient, utilisateur_id: int = Depends(verifier_token)
 ):
     if not commande.ids_produits:
-        return {"statut": "erreur", "message": "Votre panier est vide."}
+        raise HTTPException(status_code=400, detail="Votre panier est vide.")
 
-    total_securise = 0.0
-    articles_trouves = []
-
-    for prod_id in commande.ids_produits:
-        for produit in catalogue_serveur:
-            if produit["id"] == prod_id:
-                total_securise += produit["prix"]
-                articles_trouves.append(produit["nom"])
-
-    # Enregistrement de la commande validée dans PostgreSQL
-    conn = get_connection()
-    cursor = conn.cursor()
-    cursor.execute(
-        "INSERT INTO commandes (nb_articles, total, utilisateur_id) VALUES (%s, %s, %s) RETURNING id;",
-        (len(articles_trouves), round(total_securise, 2), utilisateur_id),
-    )
-    commande_id = cursor.fetchone()["id"]
-
-    # Compte la quantité de chaque produit commandé
+    # Compte la quantité demandée pour chaque produit
     compteur = {}
     for prod_id in commande.ids_produits:
         compteur[prod_id] = compteur.get(prod_id, 0) + 1
 
-    # Enregistre le détail de chaque produit dans commandes_produits
-    for prod_id, qte in compteur.items():
-        for produit in catalogue_serveur:
-            if produit["id"] == prod_id:
-                cursor.execute(
-                    """
-                    INSERT INTO commandes_produits (commande_id, produit_id, quantite, prix_unitaire)
-                    VALUES (%s, %s, %s, %s);
-                    """,
-                    (commande_id, prod_id, qte, produit["prix"]),
-                )
-                break
+    conn = get_connection()
+    cursor = conn.cursor()
+    try:
+        total_securise = 0.0
+        nb_articles = 0
+        lignes_a_inserer = []
 
-    conn.commit()
-    cursor.close()
-    conn.close()
+        for prod_id, qte in compteur.items():
+            # FOR UPDATE verrouille la ligne pendant la transaction (évite les ventes en double)
+            cursor.execute(
+                "SELECT id, nom, prix, stock FROM produits WHERE id = %s FOR UPDATE;",
+                (prod_id,),
+            )
+            produit = cursor.fetchone()
+            if not produit:
+                raise HTTPException(
+                    status_code=404, detail=f"Produit #{prod_id} introuvable."
+                )
+            if produit["stock"] < qte:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Stock insuffisant pour {produit['nom']} (restant : {produit['stock']}).",
+                )
+
+            prix_unitaire = float(produit["prix"])
+            total_securise += prix_unitaire * qte
+            nb_articles += qte
+            lignes_a_inserer.append((prod_id, qte, prix_unitaire))
+
+        # 1. Enregistrement de la commande
+        cursor.execute(
+            "INSERT INTO commandes (nb_articles, total, utilisateur_id) VALUES (%s, %s, %s) RETURNING id;",
+            (nb_articles, round(total_securise, 2), utilisateur_id),
+        )
+        commande_id = cursor.fetchone()["id"]
+
+        # 2. Enregistrement du détail et décrémentation du stock
+        for prod_id, qte, prix_unitaire in lignes_a_inserer:
+            cursor.execute(
+                """
+                INSERT INTO commandes_produits (commande_id, produit_id, quantite, prix_unitaire)
+                VALUES (%s, %s, %s, %s);
+                """,
+                (commande_id, prod_id, qte, prix_unitaire),
+            )
+            cursor.execute(
+                "UPDATE produits SET stock = stock - %s WHERE id = %s;",
+                (qte, prod_id),
+            )
+
+        conn.commit()
+    except HTTPException:
+        conn.rollback()
+        raise
+    except Exception:
+        conn.rollback()
+        raise HTTPException(
+            status_code=500, detail="Erreur lors de l'enregistrement de la commande."
+        )
+    finally:
+        cursor.close()
+        conn.close()
 
     return {
         "statut": "validee",
-        "nb_articles": len(articles_trouves),
+        "nb_articles": nb_articles,
         "total_certifie": round(total_securise, 2),
-        "message": f"Commande validée : {len(articles_trouves)} article(s) pour un total certifié de {total_securise:.2f} €.",
+        "message": f"Commande validée : {nb_articles} article(s) pour un total certifié de {total_securise:.2f} €.",
     }
 
 

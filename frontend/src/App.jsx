@@ -19,6 +19,16 @@ function App() {
   const [modeInscription, setModeInscription] = useState(false);
   const [messageAuth, setMessageAuth] = useState("");
 
+  function chargerProduits() {
+    fetch("http://127.0.0.1:8000/produits")
+      .then((res) => {
+        if (!res.ok) throw new Error("Erreur serveur");
+        return res.json();
+      })
+      .then((data) => setProduits(data))
+      .catch(() => setErreur("Impossible de charger le catalogue PharmaNova."));
+  }
+
   function chargerCommandes() {
     const token = localStorage.getItem("pharmanova_token");
     if (!utilisateur || !token) {
@@ -42,13 +52,7 @@ function App() {
   }
 
   useEffect(() => {
-    fetch("http://127.0.0.1:8000/produits")
-      .then((res) => {
-        if (!res.ok) throw new Error("Erreur serveur");
-        return res.json();
-      })
-      .then((data) => setProduits(data))
-      .catch(() => setErreur("Impossible de charger le catalogue PharmaNova."));
+    chargerProduits();
   }, []);
 
   // Recharge automatiquement l'historique quand l'utilisateur se connecte / déconnecte
@@ -123,6 +127,7 @@ function App() {
         setMessageCommande(data.message);
         setPanier([]);
         chargerCommandes();
+        chargerProduits();
       } else {
         setErreur(data.detail || "Erreur lors de la validation.");
       }
@@ -375,12 +380,24 @@ function App() {
                   >
                     {Number(produit.prix).toFixed(2).replace(".", ",")} €
                   </p>
+                  <p
+                    style={{
+                      fontSize: "0.9rem",
+                      color: produit.stock > 0 ? "#475569" : "#dc2626",
+                      marginTop: "0.25rem",
+                    }}
+                  >
+                    {produit.stock > 0
+                      ? `Stock disponible : ${produit.stock}`
+                      : "Rupture de stock"}
+                  </p>
                 </div>
                 <button
                   className="btn-primaire"
                   onClick={() => ajouterAuPanier(produit)}
+                  disabled={produit.stock <= 0}
                 >
-                  Ajouter au panier
+                  {produit.stock > 0 ? "Ajouter au panier" : "Indisponible"}
                 </button>
               </article>
             ))}
