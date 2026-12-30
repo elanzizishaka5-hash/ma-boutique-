@@ -10,7 +10,10 @@ function App() {
   const [reponseConseil, setReponseConseil] = useState("");
   const [commandes, setCommandes] = useState([]);
   const [recherche, setRecherche] = useState("");
-  const [utilisateur, setUtilisateur] = useState(null);
+  const [utilisateur, setUtilisateur] = useState(() => {
+  const saved = localStorage.getItem("pharmanova_user");
+  return saved ? JSON.parse(saved) : null;
+  });
   const [emailAuth, setEmailAuth] = useState("");
   const [mdpAuth, setMdpAuth] = useState("");
   const [modeInscription, setModeInscription] = useState(false);
@@ -145,6 +148,7 @@ function App() {
         return;
       }
       setUtilisateur(data.utilisateur);
+      localStorage.setItem("pharmanova_user", JSON.stringify(data.utilisateur));
       setEmailAuth("");
       setMdpAuth("");
       setMessageAuth(data.message);
@@ -162,7 +166,13 @@ function App() {
   {utilisateur ? (
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
       <span>Connecté en tant que <strong>{utilisateur.email}</strong></span>
-      <button className="btn-secondaire" onClick={() => setUtilisateur(null)}>
+      <button
+        className="btn-secondaire"
+        onClick={() => {
+          setUtilisateur(null);
+          localStorage.removeItem("pharmanova_user");
+        }}
+      >
         Déconnexion
       </button>
     </div>
