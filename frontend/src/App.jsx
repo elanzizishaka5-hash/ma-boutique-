@@ -358,8 +358,7 @@ function App() {
         <h2>Historique des commandes ({commandes.length})</h2>
         {commandes.length === 0 ? (
           <p>Aucune commande enregistrée pour le moment.</p>
-        ) : (
-          <ul
+        ) : <ul
             style={{
               listStyle: "none",
               display: "flex",
@@ -371,23 +370,48 @@ function App() {
               <li
                 key={c.id}
                 style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  paddingBottom: "0.5rem",
+                  paddingBottom: "0.75rem",
                   borderBottom: "1px solid #e2e8f0",
                 }}
               >
-                <span>
-                  <strong>Commande #{c.id}</strong> —{" "}
-                  {new Date(c.date_commande).toLocaleString("fr-FR")}
-                </span>
-                <strong style={{ color: "#0f766e" }}>
-                  {Number(c.total).toFixed(2).replace(".", ",")} €
-                </strong>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                  }}
+                >
+                  <span>
+                    <strong>Commande #{c.id}</strong> —{" "}
+                    {new Date(c.date_commande).toLocaleString("fr-FR")}
+                  </span>
+                  <strong style={{ color: "#0f766e" }}>
+                    {Number(c.total).toFixed(2).replace(".", ",")} €
+                  </strong>
+                </div>
+
+                {c.articles && c.articles.length > 0 && (
+                  <ul
+                    style={{
+                      listStyle: "disc",
+                      marginTop: "0.5rem",
+                      marginLeft: "1.5rem",
+                      color: "#475569",
+                      fontSize: "0.95rem",
+                    }}
+                  >
+                    {c.articles.map((a, idx) => (
+                      <li key={idx}>
+                        {a.quantite} × {a.nom} (
+                        {Number(a.prix_unitaire).toFixed(2).replace(".", ",")} €)
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </li>
             ))}
           </ul>
-        )}
+  }
       </section>
       
     </main>

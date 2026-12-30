@@ -54,18 +54,40 @@ def lister_commandes(utilisateur_id: int | None = None):
         cur.execute(
             "SELECT id, total, date_commande FROM commandes ORDER BY id DESC;"
         )
+
     lignes = cur.fetchall()
+    resultat = []
+    for ligne in lignes:
+        cur.execute(
+            """
+            SELECT p.nom, cp.quantite, cp.prix_unitaire
+            FROM commandes_produits cp
+            JOIN produits p ON cp.produit_id = p.id
+            WHERE cp.commande_id = %s;
+            """,
+            (ligne["id"],)
+        )
+        articles = [
+            {
+                "nom": a["nom"],
+                "quantite": a["quantite"],
+                "prix_unitaire": float(a["prix_unitaire"]),
+            }
+            for a in cur.fetchall()
+        ]
+        resultat.append(
+            {
+                "id": ligne["id"],
+                "total": float(ligne["total"]),
+                "date_commande": str(ligne["date_commande"]) if ligne["date_commande"] else "",
+                "articles": articles,
+            }
+        )
+
     cur.close()
     conn.close()
-
-    return [
-        {
-            "id": ligne["id"],
-            "total": float(ligne["total"]),
-            "date_commande": str(ligne["date_commande"]) if ligne["date_commande"] else "",
-        }
-        for ligne in lignes
-    ]
+    return resultat
+    
 
 @app.get("/")
 def lire_accueil():
@@ -115,9 +137,29 @@ def valider_commande(commande: CommandeClient):
     conn = get_connection()
     cursor = conn.cursor()
     cursor.execute(
-        "INSERT INTO commandes (nb_articles, total, utilisateur_id) VALUES (%s, %s, %s);",
+        "INSERT INTO commandes (nb_articles, total, utilisateur_id) VALUES (%s, %s, %s) RETURNING id;",
         (len(articles_trouves), round(total_securise, 2), commande.utilisateur_id)
     )
+    commande_id = cursor.fetchone()["id"]
+
+    # Compte la quantité de chaque produit commandé
+    compteur = {}
+    for prod_id in commande.ids_produits:
+        compteur[prod_id] = compteur.get(prod_id, 0) + 1
+
+    # Enregistre le détail de chaque produit dans commandes_produits
+    for prod_id, qte in compteur.items():
+        for produit in catalogue_serveur:
+            if produit["id"] == prod_id:
+                cursor.execute(
+                    """
+                    INSERT INTO commandes_produits (commande_id, produit_id, quantite, prix_unitaire)
+                    VALUES (%s, %s, %s, %s);
+                    """,
+                    (commande_id, prod_id, qte, produit["prix"])
+                )
+                break
+
     conn.commit()
     cursor.close()
     conn.close()
