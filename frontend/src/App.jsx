@@ -11,8 +11,8 @@ function App() {
   const [commandes, setCommandes] = useState([]);
   const [recherche, setRecherche] = useState("");
   const [utilisateur, setUtilisateur] = useState(() => {
-  const saved = localStorage.getItem("pharmanova_user");
-  return saved ? JSON.parse(saved) : null;
+    const saved = localStorage.getItem("pharmanova_user");
+    return saved ? JSON.parse(saved) : null;
   });
   const [emailAuth, setEmailAuth] = useState("");
   const [mdpAuth, setMdpAuth] = useState("");
@@ -20,12 +20,21 @@ function App() {
   const [messageAuth, setMessageAuth] = useState("");
 
   function chargerCommandes() {
-    if (!utilisateur) {
+    const token = localStorage.getItem("pharmanova_token");
+    if (!utilisateur || !token) {
       setCommandes([]);
       return;
     }
-    fetch(`http://127.0.0.1:8000/commandes?utilisateur_id=${utilisateur.id}`)
-      .then((res) => res.json())
+
+    fetch("http://127.0.0.1:8000/commandes", {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error("Session expirée");
+        return res.json();
+      })
       .then((data) => setCommandes(data))
       .catch(() =>
         setErreur("Impossible de charger l'historique des commandes.")
@@ -40,9 +49,12 @@ function App() {
       })
       .then((data) => setProduits(data))
       .catch(() => setErreur("Impossible de charger le catalogue PharmaNova."));
-
-    chargerCommandes();
   }, []);
+
+  // Recharge automatiquement l'historique quand l'utilisateur se connecte / déconnecte
+  useEffect(() => {
+    chargerCommandes();
+  }, [utilisateur]);
 
   function ajouterAuPanier(produit) {
     const existe = panier.find((item) => item.id === produit.id);
@@ -87,13 +99,22 @@ function App() {
   async function validerCommande() {
     if (panier.length === 0) return;
 
+    const token = localStorage.getItem("pharmanova_token");
+    if (!token) {
+      setErreur("Veuillez vous connecter pour valider une commande.");
+      return;
+    }
+
+    setErreur("");
     try {
       const res = await fetch("http://127.0.0.1:8000/commander", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({
           ids_produits: panier.flatMap((p) => Array(p.quantite).fill(p.id)),
-          utilisateur_id: utilisateur?.id,
         }),
       });
       const data = await res.json();
@@ -135,6 +156,7 @@ function App() {
   async function gererAuth(e) {
     e.preventDefault();
     setMessageAuth("");
+    setErreur("");
     const route = modeInscription ? "/inscription" : "/connexion";
     try {
       const res = await fetch(`http://127.0.0.1:8000${route}`, {
@@ -147,6 +169,11 @@ function App() {
         setMessageAuth(data.detail || "Erreur d'authentification.");
         return;
       }
+
+      if (data.token) {
+        localStorage.setItem("pharmanova_token", data.token);
+      }
+
       setUtilisateur(data.utilisateur);
       localStorage.setItem("pharmanova_user", JSON.stringify(data.utilisateur));
       setEmailAuth("");
@@ -163,54 +190,71 @@ function App() {
         <h1>PharmaNova</h1>
         <p>Votre pharmacie en ligne — Catalogue & assistant conseil</p>
         <section className="carte">
-  {utilisateur ? (
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-      <span>Connecté en tant que <strong>{utilisateur.email}</strong></span>
-      <button
-        className="btn-secondaire"
-        onClick={() => {
-          setUtilisateur(null);
-          localStorage.removeItem("pharmanova_user");
-        }}
-      >
-        Déconnexion
-      </button>
-    </div>
-  ) : (
-    <>
-      <h2>{modeInscription ? "Créer un compte" : "Connexion"}</h2>
-      <form onSubmit={gererAuth} className="form-conseil" style={{ flexWrap: "wrap" }}>
-        <input
-          type="email"
-          className="input-conseil"
-          value={emailAuth}
-          onChange={(e) => setEmailAuth(e.target.value)}
-          placeholder="Email"
-          required
-        />
-        <input
-          type="password"
-          className="input-conseil"
-          value={mdpAuth}
-          onChange={(e) => setMdpAuth(e.target.value)}
-          placeholder="Mot de passe"
-          required
-        />
-        <button type="submit" className="btn-primaire">
-          {modeInscription ? "S'inscrire" : "Se connecter"}
-        </button>
-      </form>
-      <button
-        className="btn-secondaire"
-        style={{ marginTop: "0.75rem" }}
-        onClick={() => setModeInscription(!modeInscription)}
-      >
-        {modeInscription ? "Déjà un compte ? Se connecter" : "Pas de compte ? S'inscrire"}
-      </button>
-    </>
-  )}
-  {messageAuth && <p style={{ marginTop: "0.75rem" }}>{messageAuth}</p>}
-</section>
+          {utilisateur ? (
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+              }}
+            >
+              <span>
+                Connecté en tant que <strong>{utilisateur.email}</strong>
+              </span>
+              <button
+                className="btn-secondaire"
+                onClick={() => {
+                  setUtilisateur(null);
+                  setCommandes([]);
+                  setErreur("");
+                  localStorage.removeItem("pharmanova_user");
+                  localStorage.removeItem("pharmanova_token");
+                }}
+              >
+                Déconnexion
+              </button>
+            </div>
+          ) : (
+            <>
+              <h2>{modeInscription ? "Créer un compte" : "Connexion"}</h2>
+              <form
+                onSubmit={gererAuth}
+                className="form-conseil"
+                style={{ flexWrap: "wrap" }}
+              >
+                <input
+                  type="email"
+                  className="input-conseil"
+                  value={emailAuth}
+                  onChange={(e) => setEmailAuth(e.target.value)}
+                  placeholder="Email"
+                  required
+                />
+                <input
+                  type="password"
+                  className="input-conseil"
+                  value={mdpAuth}
+                  onChange={(e) => setMdpAuth(e.target.value)}
+                  placeholder="Mot de passe"
+                  required
+                />
+                <button type="submit" className="btn-primaire">
+                  {modeInscription ? "S'inscrire" : "Se connecter"}
+                </button>
+              </form>
+              <button
+                className="btn-secondaire"
+                style={{ marginTop: "0.75rem" }}
+                onClick={() => setModeInscription(!modeInscription)}
+              >
+                {modeInscription
+                  ? "Déjà un compte ? Se connecter"
+                  : "Pas de compte ? S'inscrire"}
+              </button>
+            </>
+          )}
+          {messageAuth && <p style={{ marginTop: "0.75rem" }}>{messageAuth}</p>}
+        </section>
       </header>
 
       {erreur && <p className="message-erreur">{erreur}</p>}
@@ -242,7 +286,9 @@ function App() {
                 <span>
                   {item.nom} ({Number(item.prix).toFixed(2).replace(".", ",")} €)
                 </span>
-                <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                <div
+                  style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}
+                >
                   <button
                     className="btn-secondaire"
                     onClick={() => diminuerQuantite(item.id)}
@@ -283,7 +329,8 @@ function App() {
         </div>
         {messageCommande && <p className="message-succes">{messageCommande}</p>}
       </section>
-        <section className="carte">
+
+      <section className="carte">
         <h2>Nos produits</h2>
         <input
           type="text"
@@ -319,7 +366,13 @@ function App() {
               >
                 <div>
                   <h3>{produit.nom}</h3>
-                  <p style={{ color: "#0f766e", fontWeight: "bold", marginTop: "0.25rem" }}>
+                  <p
+                    style={{
+                      color: "#0f766e",
+                      fontWeight: "bold",
+                      marginTop: "0.25rem",
+                    }}
+                  >
                     {Number(produit.prix).toFixed(2).replace(".", ",")} €
                   </p>
                 </div>
@@ -358,7 +411,8 @@ function App() {
         <h2>Historique des commandes ({commandes.length})</h2>
         {commandes.length === 0 ? (
           <p>Aucune commande enregistrée pour le moment.</p>
-        ) : <ul
+        ) : (
+          <ul
             style={{
               listStyle: "none",
               display: "flex",
@@ -411,9 +465,8 @@ function App() {
               </li>
             ))}
           </ul>
-  }
+        )}
       </section>
-      
     </main>
   );
 }
